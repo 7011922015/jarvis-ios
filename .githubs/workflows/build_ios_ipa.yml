@@ -1,0 +1,26 @@
+name: Build JARVIS iOS IPA (No Mac Required)
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode Project
+        working-directory: JARVISApp
+        run: xcodegen generate
+      - name: Build Unsigned IPA
+        working-directory: JARVISApp
+        run: |
+          xcodebuild -project JARVISApp.xcodeproj -scheme JARVISApp -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build CONFIGURATION_BUILD_DIR=build
+          mkdir -p Payload
+          cp -r build/JARVISApp.app Payload/
+          zip -r JARVIS_unsigned.ipa Payload
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS_unsigned_ipa
+          path: JARVISApp/JARVIS_unsigned.ipa
