@@ -270,7 +270,12 @@
       bubble.className = msg.role === 'user'
         ? 'max-w-[85%] bg-cyan-600/25 border border-cyan-500/30 text-slate-100 px-3.5 py-2.5 rounded-2xl rounded-br-sm text-sm whitespace-pre-wrap'
         : 'max-w-[92%] bg-slate-900 border border-slate-800 text-slate-200 px-3.5 py-2.5 rounded-2xl rounded-bl-sm text-sm whitespace-pre-wrap';
-      bubble.textContent = msg.text;
+      if (msg.role === 'assistant') {
+        bubble.className = 'max-w-[92%] bg-slate-900 border border-slate-800 text-slate-200 px-4 py-3 rounded-2xl rounded-bl-sm text-sm leading-relaxed space-y-2';
+        bubble.innerHTML = renderMarkdown(msg.text);
+      } else {
+        bubble.textContent = msg.text;
+      }
       wrap.appendChild(bubble);
 
       if (msg.thinking && msg.thinking.length) {
@@ -298,6 +303,35 @@
       container.appendChild(wrap);
       const chatView = document.getElementById('viewChat');
       chatView.scrollTop = chatView.scrollHeight;
+    }
+
+    function renderMarkdown(md) {
+      let safe = escapeHtml(md);
+      safe = safe.replace(/```[a-zA-Z]*\n([\s\S]*?)```/g, '<pre class="mono bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs overflow-x-auto my-2">$1</pre>');
+      safe = safe.replace(/`([^`]+)`/g, '<code class="mono bg-slate-800 text-cyan-300 px-1 py-0.5 rounded text-xs">$1</code>');
+      safe = safe.replace(/^####\s+(.+)$/gm, '<h4 class="font-semibold text-cyan-300 text-xs uppercase tracking-wider mt-3 mb-1">$1</h4>');
+      safe = safe.replace(/^###\s+(.+)$/gm, '<h3 class="font-semibold text-cyan-300 text-sm mt-3 mb-1">$1</h3>');
+      safe = safe.replace(/^##\s+(.+)$/gm, '<h2 class="font-bold text-white text-base mt-3 mb-1">$1</h2>');
+      safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-white">$1</strong>');
+      safe = safe.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" class="text-cyan-400 underline">$1</a>');
+      const lines = safe.split('\n');
+      let out = [];
+      let inList = false;
+      for (const line of lines) {
+        const m = line.match(/^\s*[-*]\s+(.+)$/);
+        if (m) {
+          if (!inList) { out.push('<ul class="list-disc list-inside space-y-1 my-1.5 text-slate-300">'); inList = true; }
+          out.push(`<li>${m[1]}</li>`);
+        } else {
+          if (inList) { out.push('</ul>'); inList = false; }
+          if (line.trim() === '') { out.push('<div class="h-1"></div>'); }
+          else if (line.startsWith('<h') || line.startsWith('<pre')) { out.push(line); }
+          else { out.push(`<p>${line}</p>`); }
+        }
+      }
+      if (inList) out.push('</ul>');
+      return out.join('');
     }
 
     function escapeHtml(str) {
@@ -346,8 +380,15 @@
           }
         } else if (STATE.geminiKey) {
           let lastErr = '';
+          const sysPrompt = `You are JARVIS, a sharp, warm, witty, and hyper-capable personal AI (combining Jarvis's poise with Ultron's execution power). Lead directly with a clear, engaging, human-friendly answer—never print robotic headers like "SYSTEM STATUS: ONLINE" or "MODE: COPILOT". Keep paragraphs crisp, use clean bullet points for key takeaways, and match today's real-world context. Mode: ${mode}, Effort: ${STATE.effort}. Recalled user memories: ${recalled.map(m => m.content).join(' | ') || 'none'}.`;
           const promptBody = JSON.stringify({
-            contents: [{ parts: [{ text: `You are JARVIS (JARVIS × ULTRON) operating in ${mode.toUpperCase()} mode with ${STATE.effort} reasoning effort. Recalled memories: ${recalled.map(m => m.content).join(' | ') || 'none'}. User request: ${prompt}` }] }]
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }]
+          });
+          const fallbackBody = JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ parts: [{ text: prompt }] }]
           });
           const key = STATE.geminiKey.trim();
           const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`, { signal: controller.signal });
@@ -362,13 +403,22 @@
               return score(b) - score(a);
             });
             for (const modelName of candidates.slice(0, 4)) {
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(key)}`, {
+              let res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(key)}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: promptBody,
                 signal: controller.signal
               });
-              const data = await res.json();
+              let data = await res.json();
+              if (!res.ok && res.status === 400) {
+                res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(key)}`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: fallbackBody,
+                  signal: controller.signal
+                });
+                data = await res.json();
+              }
               const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
               if (txt) {
                 responseText = txt;
