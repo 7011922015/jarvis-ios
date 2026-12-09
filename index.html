@@ -345,38 +345,109 @@
             artifactId = art.id;
           }
         } else if (STATE.geminiKey) {
-          const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
           let lastErr = '';
-          for (const model of models) {
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: `You are JARVIS (JARVIS × ULTRON) operating in ${mode.toUpperCase()} mode with ${STATE.effort} reasoning effort. Recalled memories: ${recalled.map(m => m.content).join(' | ') || 'none'}. User request: ${prompt}` }] }]
-              }),
-              signal: controller.signal
+          const promptBody = JSON.stringify({
+            contents: [{ parts: [{ text: `You are JARVIS (JARVIS × ULTRON) operating in ${mode.toUpperCase()} mode with ${STATE.effort} reasoning effort. Recalled memories: ${recalled.map(m => m.content).join(' | ') || 'none'}. User request: ${prompt}` }] }]
+          });
+          const key = STATE.geminiKey.trim();
+          const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`, { signal: controller.signal });
+          const listData = await listRes.json();
+          if (listRes.ok && Array.isArray(listData.models)) {
+            const candidates = listData.models
+              .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map(m => m.name)
+              .filter(n => n.includes('gemini') && !n.includes('tts') && !n.includes('image') && !n.includes('robotics'));
+            candidates.sort((a, b) => {
+              const score = s => (s.includes('flash') ? 10 : 0) + (s.includes('3') ? 5 : s.includes('2.5') ? 4 : 0) - (s.includes('exp') || s.includes('thinking') ? 1 : 0);
+              return score(b) - score(a);
             });
-            const data = await res.json();
-            const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (txt) {
-              responseText = txt;
-              const codeMatch = txt.match(/```(html|javascript|js|python|swift|css)?\n([\s\S]*?)```/i);
-              if (codeMatch) {
-                artifactId = 'art_' + Date.now();
-                STATE.artifacts[artifactId] = {
-                  id: artifactId,
-                  title: `Generated ${(codeMatch[1] || 'Code').toUpperCase()}`,
-                  kind: (codeMatch[1] || '').toLowerCase() === 'html' ? 'html' : 'code',
-                  content: codeMatch[2]
-                };
+            for (const modelName of candidates.slice(0, 4)) {
+              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(key)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: promptBody,
+                signal: controller.signal
+              });
+              const data = await res.json();
+              const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (txt) {
+                responseText = txt;
+                break;
               }
-              break;
+              lastErr = data?.error?.message || `HTTP ${res.status}`;
             }
-            lastErr = data?.error?.message || `HTTP ${res.status}`;
-            if (res.status !== 404) break;
+          } else {
+            lastErr = listData?.error?.message || `HTTP ${listRes.status}`;
+            // Fallback to Vertex AI Express Mode for Cloud AQ. keys
+            for (const vModel of ['gemini-2.5-flash', 'gemini-2.5-pro']) {
+              const vRes = await fetch(`https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${vModel}:generateContent?key=${encodeURIComponent(key)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: promptBody,
+                signal: controller.signal
+              });
+              const vData = await vRes.json();
+              const vTxt = vData?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (vTxt) {
+                responseText = vTxt;
+                break;
+              }
+              lastErr = vData?.error?.message || lastErr;
+            }
+          }
+          if (responseText) {
+            const codeMatch = responseText.match(/```(html|javascript|js|python|swift|css)?\n([\s\S]*?)```/i);
+            if (codeMatch) {
+              artifactId = 'art_' + Date.now();
+              STATE.artifacts[artifactId] = {
+                id: artifactId,
+                title: `Generated ${(codeMatch[1] || 'Code').toUpperCase()}`,
+                kind: (codeMatch[1] || '').toLowerCase() === 'html' ? 'html' : 'code',
+                content: codeMatch[2]
+              };
+            }
+          } else {
+            responseText = `Gemini API Error: ${lastErr || 'Check your API key in Settings.'}`;
+          }
+        } else {
+            const candidates = listData.models
+              .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map(m => m.name)
+              .filter(n => n.includes('gemini') && !n.includes('tts') && !n.includes('image') && !n.includes('robotics'));
+            candidates.sort((a, b) => {
+              const score = s => (s.includes('flash') ? 10 : 0) + (s.includes('3') ? 5 : s.includes('2.5') ? 4 : 0) - (s.includes('exp') || s.includes('thinking') ? 1 : 0);
+              return score(b) - score(a);
+            });
+            for (const modelName of candidates.slice(0, 4)) {
+              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: `You are JARVIS (JARVIS × ULTRON) operating in ${mode.toUpperCase()} mode with ${STATE.effort} reasoning effort. Recalled memories: ${recalled.map(m => m.content).join(' | ') || 'none'}. User request: ${prompt}` }] }]
+                }),
+                signal: controller.signal
+              });
+              const data = await res.json();
+              const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (txt) {
+                responseText = txt;
+                const codeMatch = txt.match(/```(html|javascript|js|python|swift|css)?\n([\s\S]*?)```/i);
+                if (codeMatch) {
+                  artifactId = 'art_' + Date.now();
+                  STATE.artifacts[artifactId] = {
+                    id: artifactId,
+                    title: `Generated ${(codeMatch[1] || 'Code').toUpperCase()}`,
+                    kind: (codeMatch[1] || '').toLowerCase() === 'html' ? 'html' : 'code',
+                    content: codeMatch[2]
+                  };
+                }
+                break;
+              }
+              lastErr = data?.error?.message || `HTTP ${res.status}`;
+            }
           }
           if (!responseText) {
-            responseText = `Gemini API Error: ${lastErr || 'Empty response. Check your API key in Settings.'}`;
+            responseText = `Gemini API Error: ${lastErr || 'No supported generateContent model found for this key.'}`;
           }
         } else {
           // Standalone On-Device Execution
