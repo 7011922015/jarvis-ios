@@ -16,10 +16,12 @@ jobs:
           fi
           PROJ_DIR=$(dirname "$(find . -name project.yml -print -quit)")
           cd "$PROJ_DIR"
+          rm -f Sources/JARVISApp/Intents/JarvisAppIntents.swift
+          sed -i '' '/entitlements:/,$d' project.yml
           xcodegen generate
-          xcodebuild -project JARVISApp.xcodeproj -scheme JARVISApp -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build CONFIGURATION_BUILD_DIR=build
+          xcodebuild -project JARVISApp.xcodeproj -scheme JARVISApp -configuration Release -sdk iphoneos -derivedDataPath "$PWD/DerivedData" CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-autolink-framework -Xfrontend AppIntents' build
           mkdir -p Payload
-          cp -r build/JARVISApp.app Payload/
+          cp -r DerivedData/Build/Products/Release-iphoneos/JARVISApp.app Payload/
           zip -r "$GITHUB_WORKSPACE/JARVIS_unsigned.ipa" Payload
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
