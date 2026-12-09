@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="JARVIS" />
   <title>JARVIS — JARVIS × ULTRON AI</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -21,7 +21,7 @@
     .orb-animate { animation: orbPulse 2.2s ease-in-out infinite; }
   </style>
 </head>
-<body class="h-dvh flex flex-col overflow-hidden select-none">
+<body class="h-dvh flex flex-col overflow-hidden" style="touch-action: manipulation;">
 
   <!-- Top iOS-style Navigation Bar -->
   <header class="pt-[var(--safe-top)] bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
@@ -35,7 +35,7 @@
       <button id="btnTabChat" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white">Chat</button>
       <button id="btnTabVoice" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white">Voice</button>
       <button id="btnTabMemory" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white">Memory</button>
-      <button id="btnSettings" class="p-1.5 rounded-lg text-slate-400 hover:text-white" title="Settings">⚙️</button>
+      <button id="btnSettings" type="button" class="p-2.5 min-w-[40px] min-h-[40px] rounded-lg text-slate-300 hover:text-white cursor-pointer" title="Settings">⚙️</button>
     </div>
   </header>
 
@@ -408,46 +408,6 @@
             }
           } else {
             responseText = `Gemini API Error: ${lastErr || 'Check your API key in Settings.'}`;
-          }
-        } else {
-            const candidates = listData.models
-              .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-              .map(m => m.name)
-              .filter(n => n.includes('gemini') && !n.includes('tts') && !n.includes('image') && !n.includes('robotics'));
-            candidates.sort((a, b) => {
-              const score = s => (s.includes('flash') ? 10 : 0) + (s.includes('3') ? 5 : s.includes('2.5') ? 4 : 0) - (s.includes('exp') || s.includes('thinking') ? 1 : 0);
-              return score(b) - score(a);
-            });
-            for (const modelName of candidates.slice(0, 4)) {
-              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ parts: [{ text: `You are JARVIS (JARVIS × ULTRON) operating in ${mode.toUpperCase()} mode with ${STATE.effort} reasoning effort. Recalled memories: ${recalled.map(m => m.content).join(' | ') || 'none'}. User request: ${prompt}` }] }]
-                }),
-                signal: controller.signal
-              });
-              const data = await res.json();
-              const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (txt) {
-                responseText = txt;
-                const codeMatch = txt.match(/```(html|javascript|js|python|swift|css)?\n([\s\S]*?)```/i);
-                if (codeMatch) {
-                  artifactId = 'art_' + Date.now();
-                  STATE.artifacts[artifactId] = {
-                    id: artifactId,
-                    title: `Generated ${(codeMatch[1] || 'Code').toUpperCase()}`,
-                    kind: (codeMatch[1] || '').toLowerCase() === 'html' ? 'html' : 'code',
-                    content: codeMatch[2]
-                  };
-                }
-                break;
-              }
-              lastErr = data?.error?.message || `HTTP ${res.status}`;
-            }
-          }
-          if (!responseText) {
-            responseText = `Gemini API Error: ${lastErr || 'No supported generateContent model found for this key.'}`;
           }
         } else {
           // Standalone On-Device Execution
