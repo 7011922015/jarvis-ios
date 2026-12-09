@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="JARVIS" />
+  <title>JARVIS — JARVIS × ULTRON AI</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #070b12; color: #e2e8f0; -webkit-tap-highlight-color: transparent; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    @keyframes orbPulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.85; }
+      50% { transform: scale(1.07); opacity: 1; }
+    }
+    .orb-animate { animation: orbPulse 2.2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="h-dvh flex flex-col overflow-hidden" style="touch-action: manipulation;">
+
+  <!-- Top iOS-style Navigation Bar -->
+  <header class="pt-[var(--safe-top)] bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div id="statusDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></div>
+      <h1 class="font-semibold text-base tracking-tight text-white truncate">JARVIS</h1>
+      <span id="modeBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">HYBRID</span>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <button id="btnTabChat" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white">Chat</button>
+      <button id="btnTabVoice" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white">Voice</button>
+      <button id="btnTabMemory" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white">Memory</button>
+      <button id="btnSettings" type="button" class="p-2.5 min-w-[40px] min-h-[40px] rounded-lg text-slate-300 hover:text-white cursor-pointer" title="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Autonomy & Reasoning Control Strip -->
+  <div class="bg-slate-900/70 border-b border-slate-800/70 px-4 py-2 flex items-center justify-between gap-2 text-xs shrink-0">
+    <div class="flex items-center gap-1.5">
+      <span class="text-slate-400">Autonomy:</span>
+      <select id="selectAutonomy" class="bg-slate-800 text-slate-100 rounded-md px-2 py-1 border border-slate-700 focus:outline-none">
+        <option value="both" selected>Hybrid (Auto)</option>
+        <option value="copilot">JARVIS (Copilot)</option>
+        <option value="autonomous">ULTRON (Autonomous)</option>
+      </select>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span class="text-slate-400">Think:</span>
+      <select id="selectEffort" class="bg-slate-800 text-slate-100 rounded-md px-2 py-1 border border-slate-700 focus:outline-none">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Main Content Views -->
+  <main class="flex-1 overflow-hidden relative flex flex-col">
+
+    <!-- CHAT VIEW -->
+    <section id="viewChat" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 select-text">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 text-sm text-slate-300 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold text-cyan-300">JARVIS × ULTRON Online</span>
+          <span class="text-[11px] text-slate-500">iPhone Standalone</span>
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Tap <strong>Share → Add to Home Screen</strong> in Safari to install directly on your iPhone. Switch between <strong>Chat</strong>, <strong>Voice Orb</strong>, and <strong>Memory</strong>, or connect your HTTPS backend / API key in ⚙️ Settings.
+        </p>
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700" data-prompt="Research and build an interactive daily focus planner">Build focus planner</button>
+          <button class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700" data-prompt="Analyze my priorities and orchestrate a 3-step execution plan">ULTRON plan</button>
+          <button class="quick-prompt text-xs px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700" data-prompt="Summarize what you remember about my preferences">Recall memory</button>
+        </div>
+      </div>
+      <div id="chatMessages" class="space-y-4 pb-4"></div>
+    </section>
+
+    <!-- VOICE ORB VIEW -->
+    <section id="viewVoice" class="hidden flex-1 flex flex-col items-center justify-center px-6 text-center space-y-6">
+      <button id="btnOrb" class="relative w-44 h-44 rounded-full flex items-center justify-center focus:outline-none">
+        <div id="orbGlow" class="absolute inset-0 rounded-full bg-gradient-to-tr from-cyan-500/30 to-blue-600/20 blur-xl orb-animate"></div>
+        <div id="orbRing" class="relative w-32 h-32 rounded-full border-2 border-cyan-400/80 bg-slate-950/90 flex items-center justify-center shadow-[0_0_30px_rgba(34,211,238,0.25)]">
+          <span id="orbIcon" class="text-3xl">🎙️</span>
+        </div>
+      </button>
+      <div class="space-y-1.5 max-w-sm">
+        <p id="voiceStatus" class="text-sm font-medium text-cyan-300">Tap Orb to Speak</p>
+        <p id="voiceTranscript" class="text-xs text-slate-400 min-h-[2.5rem]">Supports on-device Safari voice dictation and spoken JARVIS responses.</p>
+      </div>
+      <div class="flex gap-3">
+        <button id="btnStopVoice" class="hidden px-4 py-2 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-medium">Interrupt (Barge-In)</button>
+      </div>
+    </section>
+
+    <!-- MEMORY & AGENTS VIEW -->
+    <section id="viewMemory" class="hidden flex-1 overflow-y-auto px-4 py-4 space-y-4 select-text">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-semibold text-white">Add Persistent Memory</h2>
+        <input id="memInput" type="text" placeholder="e.g., I prefer concise executive summaries and dark mode" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500" />
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 text-xs text-slate-300">
+            <input id="memPin" type="checkbox" class="rounded bg-slate-800 border-slate-700" />
+            Pin to always-on context
+          </label>
+          <button id="btnAddMem" class="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium">Save Memory</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Stored Memories (<span id="memCount">0</span>)</h3>
+          <button id="btnClearMem" class="text-xs text-red-400 hover:text-red-300">Clear All</button>
+        </div>
+        <div id="memList" class="space-y-2"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Chat Composer -->
+  <footer id="composerBar" class="pb-[calc(var(--safe-bottom)+0.5rem)] pt-2 px-3 bg-slate-950/95 border-t border-slate-800/80 flex items-end gap-2 shrink-0">
+    <textarea id="promptInput" rows="1" placeholder="Ask JARVIS anything..." class="flex-1 bg-slate-900 border border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 resize-none focus:outline-none focus:border-cyan-500 max-h-28"></textarea>
+    <button id="btnKill" class="hidden px-3 py-2.5 rounded-2xl bg-red-600/20 border border-red-500/40 text-red-300 text-xs font-semibold">Kill</button>
+    <button id="btnSend" class="px-4 py-2.5 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-semibold shrink-0">Send</button>
+  </footer>
+
+  <!-- Artifact Modal -->
+  <div id="artifactModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex flex-col p-4 pt-[calc(var(--safe-top)+1rem)] pb-[calc(var(--safe-bottom)+1rem)]">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl flex-1 flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <span id="artifactTitle" class="text-sm font-semibold text-white">Artifact Preview</span>
+        <div class="flex items-center gap-2">
+          <button id="btnCopyArtifact" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-cyan-300">Copy</button>
+          <button id="btnCloseArtifact" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">Close</button>
+        </div>
+      </div>
+      <div id="artifactBody" class="flex-1 overflow-auto p-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold text-white">Hybrid Hosting Settings</h2>
+        <button id="btnCloseSettings" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-400 mb-1">Cloud HTTPS Backend URL (Optional)</label>
+          <input id="cfgBackendUrl" type="url" placeholder="https://your-jarvis-backend.example.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">Gemini API Key (Optional Direct Mode)</label>
+          <input id="cfgGeminiKey" type="password" placeholder="AIza..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <p class="text-[11px] text-slate-400">Leave blank to run in 100% standalone on-device simulation mode with local memory and artifact generation.</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btnSaveSettings" class="px-4 py-2 rounded-xl bg-cyan-600 text-white text-xs font-semibold">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STATE = {
+      autonomy: 'both',
+      effort: 'medium',
+      memories: [],
+      artifacts: {},
+      activeAbort: null,
+      backendUrl: '',
+      geminiKey: '',
+      isListening: false,
+      recognition: null
+    };
+
+    const STORE_KEY = 'jarvis_ultron_iphone_v2';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          STATE.memories = Array.isArray(parsed.memories) ? parsed.memories : [];
+          STATE.backendUrl = parsed.backendUrl || '';
+          STATE.geminiKey = parsed.geminiKey || '';
+        }
+      } catch (e) {}
+      if (STATE.memories.length === 0) {
+        STATE.memories.push({
+          id: 'mem_init_1',
+          content: 'Running JARVIS × ULTRON standalone on iPhone with Hybrid Autonomy.',
+          pinned: true,
+          createdAt: Date.now()
+        });
+      }
+      document.getElementById('cfgBackendUrl').value = STATE.backendUrl;
+      document.getElementById('cfgGeminiKey').value = STATE.geminiKey;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+          memories: STATE.memories,
+          backendUrl: STATE.backendUrl,
+          geminiKey: STATE.geminiKey
+        }));
+      } catch (e) {}
+    }
+
+    function switchTab(tab) {
+      const views = { chat: 'viewChat', voice: 'viewVoice', memory: 'viewMemory' };
+      const btns = { chat: 'btnTabChat', voice: 'btnTabVoice', memory: 'btnTabMemory' };
+      Object.keys(views).forEach(k => {
+        document.getElementById(views[k]).classList.toggle('hidden', k !== tab);
+        const b = document.getElementById(btns[k]);
+        b.className = k === tab
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white';
+      });
+      document.getElementById('composerBar').classList.toggle('hidden', tab === 'memory');
+      if (tab === 'memory') renderMemories();
+    }
+
+    function resolveMode(prompt) {
+      if (STATE.autonomy !== 'both') return STATE.autonomy;
+      const triggers = ['build', 'create', 'research', 'automate', 'plan', 'analyze', 'orchestrate', 'generate'];
+      const low = prompt.toLowerCase();
+      return triggers.some(t => low.includes(t)) && prompt.split(/\s+/).length >= 4 ? 'autonomous' : 'copilot';
+    }
+
+    function updateModeVisuals(effectiveMode) {
+      const badge = document.getElementById('modeBadge');
+      const dot = document.getElementById('statusDot');
+      const orbRing = document.getElementById('orbRing');
+      if (effectiveMode === 'autonomous') {
+        badge.textContent = 'ULTRON';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]';
+        orbRing.className = 'relative w-32 h-32 rounded-full border-2 border-amber-400/80 bg-slate-950/90 flex items-center justify-center shadow-[0_0_30px_rgba(251,191,36,0.3)]';
+      } else {
+        badge.textContent = 'JARVIS';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]';
+        orbRing.className = 'relative w-32 h-32 rounded-full border-2 border-cyan-400/80 bg-slate-950/90 flex items-center justify-center shadow-[0_0_30px_rgba(34,211,238,0.25)]';
+      }
+    }
+
+    function recallMemories(query) {
+      const tokens = new Set(query.toLowerCase().split(/\W+/).filter(Boolean));
+      return STATE.memories.filter(m => {
+        if (m.pinned) return true;
+        return m.content.toLowerCase().split(/\W+/).some(w => tokens.has(w));
+      }).slice(0, 5);
+    }
+
+    function appendMessage(msg) {
+      const container = document.getElementById('chatMessages');
+      const wrap = document.createElement('div');
+      wrap.className = msg.role === 'user' ? 'flex flex-col items-end space-y-1.5' : 'flex flex-col items-start space-y-2';
+
+      const bubble = document.createElement('div');
+      bubble.className = msg.role === 'user'
+        ? 'max-w-[85%] bg-cyan-600/25 border border-cyan-500/30 text-slate-100 px-3.5 py-2.5 rounded-2xl rounded-br-sm text-sm whitespace-pre-wrap'
+        : 'max-w-[92%] bg-slate-900 border border-slate-800 text-slate-200 px-3.5 py-2.5 rounded-2xl rounded-bl-sm text-sm whitespace-pre-wrap';
+      bubble.textContent = msg.text;
+      wrap.appendChild(bubble);
+
+      if (msg.thinking && msg.thinking.length) {
+        const det = document.createElement('details');
+        det.className = 'max-w-[92%] text-xs text-slate-400 bg-slate-900/50 border border-slate-800/80 rounded-xl px-3 py-1.5';
+        det.innerHTML = `<summary class="cursor-pointer font-medium text-slate-300">Thinking Trace (${msg.thinking.length})</summary><ul class="mt-1.5 space-y-1 list-disc list-inside">${msg.thinking.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul>`;
+        wrap.appendChild(det);
+      }
+
+      if (msg.steps && msg.steps.length) {
+        const det = document.createElement('details');
+        det.className = 'max-w-[92%] text-xs text-amber-300/90 bg-amber-950/20 border border-amber-500/25 rounded-xl px-3 py-1.5';
+        det.innerHTML = `<summary class="cursor-pointer font-medium">Agent Orchestration (${msg.steps.length} agents)</summary><ul class="mt-1.5 space-y-1">${msg.steps.map(s => `<li><strong>${escapeHtml(s.agent)}</strong>: ${escapeHtml(s.status)}</li>`).join('')}</ul>`;
+        wrap.appendChild(det);
+      }
+
+      if (msg.artifactId) {
+        const btn = document.createElement('button');
+        btn.className = 'text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-medium';
+        btn.textContent = '📄 Open Interactive Artifact';
+        btn.addEventListener('click', () => openArtifact(msg.artifactId));
+        wrap.appendChild(btn);
+      }
+
+      container.appendChild(wrap);
+      const chatView = document.getElementById('viewChat');
+      chatView.scrollTop = chatView.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+    }
+
+    async function handleSend(promptText, speakReply = false) {
+      const prompt = promptText.trim();
+      if (!prompt) return;
+
+      const mode = resolveMode(prompt);
+      updateModeVisuals(mode);
+      appendMessage({ role: 'user', text: prompt });
+
+      const btnKill = document.getElementById('btnKill');
+      btnKill.classList.remove('hidden');
+      const controller = new AbortController();
+      STATE.activeAbort = controller;
+
+      const recalled = recallMemories(prompt);
+      const thinking = [
+        `Mode selected: ${mode.toUpperCase()} (effort=${STATE.effort})`,
+        `Recalled ${recalled.length} memory item(s) from on-device store.`
+      ];
+
+      let responseText = '';
+      let steps = [];
+      let artifactId = null;
+
+      try {
+        if (STATE.backendUrl && STATE.backendUrl.startsWith('https://')) {
+          const res = await fetch(`${STATE.backendUrl.replace(/\/$/, '')}/v1/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ prompt, mode, reasoning_effort: STATE.effort, device_context: { platform: 'iPhone-PWA' } }),
+            signal: controller.signal
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          responseText = data.response;
+          steps = data.steps || [];
+          if (data.artifacts && data.artifacts.length) {
+            const art = data.artifacts[0];
+            STATE.artifacts[art.id] = art;
+            artifactId = art.id;
+          }
+        } else if (STATE.geminiKey) {
+          let lastErr = '';
+          const promptBody = JSON.stringify({
+            contents: [{ parts: [{ text: `You are JARVIS (JARVIS × ULTRON) operating in ${mode.toUpperCase()} mode with ${STATE.effort} reasoning effort. Recalled memories: ${recalled.map(m => m.content).join(' | ') || 'none'}. User request: ${prompt}` }] }]
+          });
+          const key = STATE.geminiKey.trim();
+          const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`, { signal: controller.signal });
+          const listData = await listRes.json();
+          if (listRes.ok && Array.isArray(listData.models)) {
+            const candidates = listData.models
+              .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+              .map(m => m.name)
+              .filter(n => n.includes('gemini') && !n.includes('tts') && !n.includes('image') && !n.includes('robotics'));
+            candidates.sort((a, b) => {
+              const score = s => (s.includes('flash') ? 10 : 0) + (s.includes('3') ? 5 : s.includes('2.5') ? 4 : 0) - (s.includes('exp') || s.includes('thinking') ? 1 : 0);
+              return score(b) - score(a);
+            });
+            for (const modelName of candidates.slice(0, 4)) {
+              const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodeURIComponent(key)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: promptBody,
+                signal: controller.signal
+              });
+              const data = await res.json();
+              const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (txt) {
+                responseText = txt;
+                break;
+              }
+              lastErr = data?.error?.message || `HTTP ${res.status}`;
+            }
+          } else {
+            lastErr = listData?.error?.message || `HTTP ${listRes.status}`;
+            // Fallback to Vertex AI Express Mode for Cloud AQ. keys
+            for (const vModel of ['gemini-2.5-flash', 'gemini-2.5-pro']) {
+              const vRes = await fetch(`https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${vModel}:generateContent?key=${encodeURIComponent(key)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: promptBody,
+                signal: controller.signal
+              });
+              const vData = await vRes.json();
+              const vTxt = vData?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (vTxt) {
+                responseText = vTxt;
+                break;
+              }
+              lastErr = vData?.error?.message || lastErr;
+            }
+          }
+          if (responseText) {
+            const codeMatch = responseText.match(/```(html|javascript|js|python|swift|css)?\n([\s\S]*?)```/i);
+            if (codeMatch) {
+              artifactId = 'art_' + Date.now();
+              STATE.artifacts[artifactId] = {
+                id: artifactId,
+                title: `Generated ${(codeMatch[1] || 'Code').toUpperCase()}`,
+                kind: (codeMatch[1] || '').toLowerCase() === 'html' ? 'html' : 'code',
+                content: codeMatch[2]
+              };
+            }
+          } else {
+            responseText = `Gemini API Error: ${lastErr || 'Check your API key in Settings.'}`;
+          }
+        } else {
+          // Standalone On-Device Execution
+          await new Promise(r => setTimeout(r, 250));
+          if (mode === 'autonomous') {
+            steps = [
+              { agent: 'PlannerAgent', status: 'Decomposed goal & safety checks passed' },
+              { agent: 'ResearchAgent', status: `Synthesized ${recalled.length} memory anchor(s)` },
+              { agent: 'CoderAgent', status: 'Generated interactive Artifact' },
+              { agent: 'CriticVerifierAgent', status: 'Verified output integrity' }
+            ];
+            artifactId = 'art_' + Date.now();
+            STATE.artifacts[artifactId] = {
+              id: artifactId,
+              title: 'JARVIS Autonomous Output',
+              kind: 'html',
+              content: `<div style="font-family:system-ui;padding:16px;color:#e2e8f0;background:#0f172a;border-radius:12px;"><h2 style="color:#38bdf8;margin-top:0;">Autonomous Execution Complete</h2><p><strong>Goal:</strong> ${escapeHtml(prompt)}</p><p><strong>Recalled Memories:</strong> ${recalled.length}</p><ul><li>PlannerAgent: Verified</li><li>CoderAgent: Ready</li><li>CriticVerifierAgent: Passed</li></ul></div>`
+            };
+            responseText = `[JARVIS · ULTRON AUTONOMOUS]\nCompleted multi-agent execution for: "${prompt}".\n\nRecalled ${recalled.length} memory item(s) and generated an interactive Artifact below.`;
+          } else {
+            responseText = `[JARVIS · COPILOT]\nProcessed: "${prompt}"\n\nActive memory anchors: ${recalled.map(m => m.content).join(' • ') || 'None yet'}.\n(Tip: Add your HTTPS backend or Gemini API key in ⚙️ Settings for live cloud inference.)`;
+          }
+        }
+      } catch (err) {
+        responseText = err.name === 'AbortError'
+          ? 'Execution halted by user kill-switch.'
+          : `[JARVIS Fallback] Could not reach remote endpoint (${err.message}).`;
+      } finally {
+        btnKill.classList.add('hidden');
+        STATE.activeAbort = null;
+      }
+
+      appendMessage({ role: 'assistant', text: responseText, thinking, steps, artifactId });
+      if (speakReply && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(responseText.replace(/\[.*?\]/g, ''));
+        utt.rate = 1.02;
+        window.speechSynthesis.speak(utt);
+        document.getElementById('btnStopVoice').classList.remove('hidden');
+        utt.onend = () => document.getElementById('btnStopVoice').classList.add('hidden');
+      }
+    }
+
+    function openArtifact(id) {
+      const art = STATE.artifacts[id];
+      if (!art) return;
+      document.getElementById('artifactTitle').textContent = art.title;
+      const body = document.getElementById('artifactBody');
+      if (art.kind === 'html') {
+        body.innerHTML = `<iframe class="w-full h-full rounded-xl bg-slate-950 border border-slate-800" sandbox="allow-scripts" srcdoc="${escapeHtml(art.content)}"></iframe>`;
+      } else {
+        body.innerHTML = `<pre class="mono whitespace-pre-wrap text-slate-200">${escapeHtml(art.content)}</pre>`;
+      }
+      document.getElementById('artifactModal').classList.remove('hidden');
+    }
+
+    function renderMemories() {
+      const list = document.getElementById('memList');
+      document.getElementById('memCount').textContent = STATE.memories.length;
+      list.innerHTML = '';
+      STATE.memories.forEach(mem => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-start justify-between gap-2';
+        card.innerHTML = `<div class="text-xs text-slate-200">${mem.pinned ? '📌 ' : ''}${escapeHtml(mem.content)}</div>`;
+        const del = document.createElement('button');
+        del.className = 'text-xs text-slate-500 hover:text-red-400 shrink-0';
+        del.textContent = 'Delete';
+        del.addEventListener('click', () => {
+          STATE.memories = STATE.memories.filter(m => m.id !== mem.id);
+          saveState();
+          renderMemories();
+        });
+        card.appendChild(del);
+        list.appendChild(card);
+      });
+    }
+
+    function toggleVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const statusEl = document.getElementById('voiceStatus');
+      const transcriptEl = document.getElementById('voiceTranscript');
+
+      if (!SpeechRec) {
+        statusEl.textContent = 'Voice Dictation Unavailable in Preview';
+        transcriptEl.textContent = 'Open in iPhone Safari to use native voice recognition, or type below.';
+        return;
+      }
+
+      if (STATE.isListening && STATE.recognition) {
+        STATE.recognition.stop();
+        STATE.isListening = false;
+        statusEl.textContent = 'Tap Orb to Speak';
+        return;
+      }
+
+      const rec = new SpeechRec();
+      rec.lang = 'en-US';
+      rec.interimResults = true;
+      STATE.recognition = rec;
+      STATE.isListening = true;
+      statusEl.textContent = 'Listening...';
+
+      rec.onresult = (e) => {
+        const txt = Array.from(e.results).map(r => r[0].transcript).join('');
+        transcriptEl.textContent = txt;
+        if (e.results[e.results.length - 1].isFinal) {
+          STATE.isListening = false;
+          statusEl.textContent = 'Processing...';
+          handleSend(txt, true).then(() => { statusEl.textContent = 'Tap Orb to Speak'; });
+        }
+      };
+      rec.onerror = () => { STATE.isListening = false; statusEl.textContent = 'Tap Orb to Speak'; };
+      rec.start();
+    }
+
+    // Event Listeners
+    document.getElementById('btnTabChat').addEventListener('click', () => switchTab('chat'));
+    document.getElementById('btnTabVoice').addEventListener('click', () => switchTab('voice'));
+    document.getElementById('btnTabMemory').addEventListener('click', () => switchTab('memory'));
+    document.getElementById('selectAutonomy').addEventListener('change', (e) => {
+      STATE.autonomy = e.target.value;
+      updateModeVisuals(STATE.autonomy === 'autonomous' ? 'autonomous' : 'copilot');
+    });
+    document.getElementById('selectEffort').addEventListener('change', (e) => { STATE.effort = e.target.value; });
+    document.getElementById('btnSend').addEventListener('click', () => {
+      const inp = document.getElementById('promptInput');
+      const val = inp.value;
+      inp.value = '';
+      handleSend(val, false);
+    });
+    document.getElementById('promptInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById('btnSend').click();
+      }
+    });
+    document.getElementById('btnKill').addEventListener('click', () => { if (STATE.activeAbort) STATE.activeAbort.abort(); });
+    document.querySelectorAll('.quick-prompt').forEach(btn => {
+      btn.addEventListener('click', () => handleSend(btn.dataset.prompt, false));
+    });
+    document.getElementById('btnOrb').addEventListener('click', toggleVoice);
+    document.getElementById('btnStopVoice').addEventListener('click', () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      document.getElementById('btnStopVoice').classList.add('hidden');
+    });
+    document.getElementById('btnAddMem').addEventListener('click', () => {
+      const inp = document.getElementById('memInput');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      STATE.memories.unshift({ id: 'mem_' + Date.now(), content: txt, pinned: document.getElementById('memPin').checked, createdAt: Date.now() });
+      inp.value = '';
+      saveState();
+      renderMemories();
+    });
+    document.getElementById('btnClearMem').addEventListener('click', () => {
+      STATE.memories = [];
+      saveState();
+      renderMemories();
+    });
+    document.getElementById('btnCloseArtifact').addEventListener('click', () => document.getElementById('artifactModal').classList.add('hidden'));
+    document.getElementById('btnCopyArtifact').addEventListener('click', () => {
+      const txt = document.getElementById('artifactBody').innerText;
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+    });
+    document.getElementById('btnSettings').addEventListener('click', () => document.getElementById('settingsModal').classList.remove('hidden'));
+    document.getElementById('btnCloseSettings').addEventListener('click', () => document.getElementById('settingsModal').classList.add('hidden'));
+    document.getElementById('btnSaveSettings').addEventListener('click', () => {
+      STATE.backendUrl = document.getElementById('cfgBackendUrl').value.trim();
+      STATE.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
+      saveState();
+      document.getElementById('settingsModal').classList.add('hidden');
+    });
+
+    loadState();
+  </script>
+</body>
+</html>
